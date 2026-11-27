@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: mesh-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - mesh-net
+
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: mesh-loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - mesh-net
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    container_name: mesh-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - mesh-net
+
+  git-server:
+    image: rockstorm/git-server:2.40
+    container_name: mesh-git-server
+    ports:
+      - "3002:22"
+    environment:
+      - GIT_AUTO_INIT=true
+    volumes:
+      - ./mock-target-app:/git/mock-target-app.git
+    networks:
+      - mesh-net
+
+networks:
+  mesh-net:
+    driver: bridge

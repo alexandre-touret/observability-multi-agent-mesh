@@ -1,0 +1,38 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "title": "Error Rate (HTTP 5xx)",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))",
+          "legendFormat": "HTTP 5xx Rate"
+        }
+      ]
+    },
+    {
+      "title": "Application Error Logs",
+      "type": "logs",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "{service=\"mock-target-app\"} |= \"ERROR\""
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 38,
+  "title": "Incident Mesh Observability Dashboard",
+  "timezone": "browser",
+  "version": 1
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A2ATask",
+  "description": "Standardized Agent-to-Agent protocol task message across Sentinel, Diagnostic, and Remediation agents.",
+  "type": "object",
+  "required": [
+    "taskId",
+    "sourceAgent",
+    "targetAgent",
+    "status",
+    "createdAt",
+    "updatedAt",
+    "payload"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique task identifier (UUID v4)."
+    },
+    "sourceAgent": {
+      "type": "string",
+      "enum": ["agent-sentinel", "agent-diagnostic", "agent-remediation"],
+      "description": "Originating agent."
+    },
+    "targetAgent": {
+      "type": "string",
+      "enum": ["agent-sentinel", "agent-diagnostic", "agent-remediation"],
+      "description": "Destination agent for the current lifecycle step."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "SUBMITTED",
+        "WORKING",
+        "INPUT_REQUIRED",
+        "COMPLETED",
+        "REJECTED",
+        "FAILED"
+      ],
+      "description": "Current lifecycle status of the task."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "required": ["incidentId", "service", "symptoms"],
+      "properties": {
+        "incidentId": { "type": "string" },
+        "service": { "type": "string" },
+        "symptoms": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "logSnippet": { "type": "string" },
+        "metricsSnapshot": {
+          "type": "object",
+          "properties": {
+            "errorRate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "p99LatencyMs": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "diagnosis": {
+      "type": ["object", "null"],
+      "properties": {
+        "rootCauseSummary": { "type": "string" },
+        "affectedFile": { "type": "string" },
+        "affectedLine": { "type": "integer" },
+        "failureMechanism": { "type": "string" },
+        "confidenceScore": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "remediation": {
+      "type": ["object", "null"],
+      "properties": {
+        "gitBranch": { "type": "string" },
+        "diff": { "type": "string" },
+        "testResults": {
+          "type": "object",
+          "required": ["testsRun", "failures", "errors", "executionTimeMs"],
+          "properties": {
+            "testsRun": { "type": "integer", "minimum": 0 },
+            "failures": { "type": "integer", "minimum": 0 },
+            "errors": { "type": "integer", "minimum": 0 },
+            "executionTimeMs": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "humanApproval": {
+      "type": ["object", "null"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "actionsAllowed": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["APPROVE", "REJECT"] }
+        },
+        "promptMessage": { "type": "string" },
+        "decision": { "type": ["string", "null"], "enum": ["APPROVE", "REJECT", null] },
+        "decidedBy": { "type": ["string", "null"] },
+        "decidedAt": { "type": ["string", "null"], "format": "date-time" },
+        "reviewerNotes": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

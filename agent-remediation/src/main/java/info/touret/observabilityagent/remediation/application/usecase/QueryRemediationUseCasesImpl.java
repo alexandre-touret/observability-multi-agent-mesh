@@ -1,0 +1,54 @@
+package info.touret.observabilityagent.remediation.application.usecase;
+
+import info.touret.observabilityagent.remediation.domain.model.IncidentTask;
+import info.touret.observabilityagent.remediation.domain.port.inbound.ListRemediationTasksUseCase;
+import info.touret.observabilityagent.remediation.domain.port.inbound.ListRemediationsUseCase;
+import info.touret.observabilityagent.remediation.domain.port.inbound.QueryTaskUseCase;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+@ApplicationScoped
+public class QueryRemediationUseCasesImpl implements QueryTaskUseCase, ListRemediationTasksUseCase, ListRemediationsUseCase {
+
+    private final TaskStore taskStore;
+
+    public QueryRemediationUseCasesImpl(TaskStore taskStore) {
+        this.taskStore = taskStore;
+    }
+
+    @Override
+    public Optional<IncidentTask> getTask(String taskId) {
+        return taskStore.get(taskId);
+    }
+
+    @Override
+    public List<IncidentTask> listTasks(String statusFilter) {
+        List<IncidentTask> all = taskStore.all();
+        if (statusFilter == null || statusFilter.isBlank()) {
+            return all;
+        }
+        return all.stream()
+                .filter(t -> t.status().name().equalsIgnoreCase(statusFilter.trim()))
+                .toList();
+    }
+
+    @Override
+    public List<RemediationItem> listRemediations() {
+        List<RemediationItem> list = new ArrayList<>();
+        for (IncidentTask task : taskStore.all()) {
+            task.remediation().ifPresent(r -> list.add(new RemediationItem(
+                    task.taskId().toString(),
+                    r.gitBranch(),
+                    r.unifiedDiff(),
+                    r.testResult().testsRun(),
+                    r.testResult().failures(),
+                    r.testResult().errors(),
+                    r.testResult().executionTimeMs()
+            )));
+        }
+        return list;
+    }
+}

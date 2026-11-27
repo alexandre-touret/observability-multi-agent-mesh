@@ -1,0 +1,12 @@
+.git/
+.gitignore
+.dockerignore
+target/
+*.class
+*.jar
+.idea/
+.vscode/
+*.log
+.opencode/
+.specify/
+specs/
