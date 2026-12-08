@@ -28,7 +28,7 @@ import java.util.Optional;
 
 @Path("/api/remediation/tasks")
 @Produces(MediaType.APPLICATION_JSON)
-public class RemediationTaskResource {
+public final class RemediationTaskResource {
 
     private final PrepareRemediationUseCase prepareRemediationUseCase;
     private final ListRemediationTasksUseCase listRemediationTasksUseCase;

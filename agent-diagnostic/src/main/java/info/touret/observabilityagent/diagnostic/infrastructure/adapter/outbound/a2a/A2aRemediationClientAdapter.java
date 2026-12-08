@@ -1,150 +1,97 @@
 package info.touret.observabilityagent.diagnostic.infrastructure.adapter.outbound.a2a;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import info.touret.observabilityagent.diagnostic.domain.model.IncidentTask;
 import info.touret.observabilityagent.diagnostic.domain.port.outbound.A2aRemediationDispatcherPort;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.a2aproject.sdk.A2A;
-import org.a2aproject.sdk.client.Client;
-import org.a2aproject.sdk.client.MessageEvent;
-import org.a2aproject.sdk.client.TaskEvent;
-import org.a2aproject.sdk.client.transport.rest.RestTransport;
-import org.a2aproject.sdk.client.transport.rest.RestTransportConfigBuilder;
-import org.a2aproject.sdk.spec.A2AError;
-import org.a2aproject.sdk.spec.A2AException;
-import org.a2aproject.sdk.spec.AgentCard;
-import org.a2aproject.sdk.spec.Message;
-import org.a2aproject.sdk.spec.TextPart;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Objects;
 
+/**
+ * Outbound A2A client adapter to dispatch diagnosed tasks to agent-remediation.
+ */
 @ApplicationScoped
-public class A2aRemediationClientAdapter implements A2aRemediationDispatcherPort {
+public final class A2aRemediationClientAdapter implements A2aRemediationDispatcherPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(A2aRemediationClientAdapter.class);
 
-    private final String remediationAgentUrl;
-    private final ObjectMapper objectMapper;
-    private volatile Client a2aClient;
+    private final String remediationUrl;
+    private final HttpClient httpClient;
 
     public A2aRemediationClientAdapter(
-            @ConfigProperty(name = "remediation.agent.url", defaultValue = "http://localhost:8083") String remediationAgentUrl,
-            ObjectMapper objectMapper) {
-        this.remediationAgentUrl = remediationAgentUrl;
-        this.objectMapper = objectMapper;
-    }
-
-    private synchronized Client getOrInitClient() {
-        if (a2aClient == null) {
-            try {
-                AgentCard card = A2A.getAgentCard(remediationAgentUrl);
-                this.a2aClient = Client.builder(card)
-                        .withTransport(RestTransport.class, new RestTransportConfigBuilder())
-                        .build();
-            } catch (A2AError | A2AException e) {
-                LOG.warn("Failed to retrieve AgentCard from {}: {}", remediationAgentUrl, e.getMessage());
-            }
-        }
-        return a2aClient;
+            @ConfigProperty(name = "agent.remediation.url", defaultValue = "http://localhost:8083") String remediationUrl) {
+        this.remediationUrl = remediationUrl;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .build();
     }
 
     @Override
     public void dispatchToRemediation(IncidentTask diagnosedTask) {
+        Objects.requireNonNull(diagnosedTask, "diagnosedTask must not be null");
+        LOG.info("Dispatching task {} to remediation agent at {}", diagnosedTask.taskId(), remediationUrl);
+
         try {
-            Map<String, Object> payloadMap = new HashMap<>();
-            payloadMap.put("taskId", diagnosedTask.taskId().toString());
-            payloadMap.put("sourceAgent", diagnosedTask.sourceAgent());
-            payloadMap.put("targetAgent", diagnosedTask.targetAgent());
-            payloadMap.put("status", diagnosedTask.status().name());
-            payloadMap.put("createdAt", diagnosedTask.createdAt().toString());
-            payloadMap.put("updatedAt", diagnosedTask.updatedAt().toString());
-            payloadMap.put("payload", Map.of(
-                    "incidentId", diagnosedTask.payload().incidentId(),
-                    "service", diagnosedTask.payload().service(),
-                    "symptoms", diagnosedTask.payload().symptoms(),
-                    "logSnippet", diagnosedTask.payload().logSnippet(),
-                    "metricsSnapshot", Map.of(
-                            "errorRate", diagnosedTask.payload().errorRate(),
-                            "p99LatencyMs", diagnosedTask.payload().p99LatencyMs()
-                    )
-            ));
-
-            diagnosedTask.diagnosis().ifPresent(report -> payloadMap.put("diagnosis", Map.of(
-                    "rootCauseSummary", report.rootCauseSummary(),
-                    "affectedFile", report.affectedFile(),
-                    "affectedLine", report.affectedLine(),
-                    "failureMechanism", report.failureMechanism(),
-                    "confidenceScore", report.confidenceScore()
-            )));
-
-            String json = objectMapper.writeValueAsString(payloadMap);
-            Message message = Message.builder()
-                    .role(Message.Role.ROLE_USER)
-                    .parts(List.of(new TextPart(json)))
+            String jsonPayload = serializeTask(diagnosedTask);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(remediationUrl + "/api/remediation/tasks"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(5))
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
                     .build();
 
-            LOG.info("Broadcasting diagnosed task to Remediation agent via A2A: taskId={}, incidentId={}, service={}, affectedComponent={}, rootCause='{}', confidenceScore={}",
-                    diagnosedTask.taskId(),
-                    diagnosedTask.payload().incidentId(),
-                    diagnosedTask.payload().service(),
-                    diagnosedTask.diagnosis().map(d -> d.affectedFile() + ":" + d.affectedLine()).orElse("unknown"),
-                    diagnosedTask.diagnosis().map(d -> d.rootCauseSummary()).orElse("unknown"),
-                    diagnosedTask.diagnosis().map(d -> d.confidenceScore()).orElse(0.0));
-
-            int maxRetries = 3;
-            for (int attempt = 1; attempt <= maxRetries; attempt++) {
-                try {
-                    Client client = getOrInitClient();
-                    if (client != null) {
-                        CompletableFuture<Boolean> future = new CompletableFuture<>();
-                        client.sendMessage(
-                                message,
-                                List.of((event, card) -> {
-                                    if (event instanceof TaskEvent || event instanceof MessageEvent) {
-                                        future.complete(true);
-                                    }
-                                }),
-                                future::completeExceptionally,
-                                null
-                        );
-                        future.get(10, TimeUnit.SECONDS);
-                        LOG.info("Diagnosed task {} successfully received by Remediation agent via A2A", diagnosedTask.taskId());
-                        return;
-                    }
-                } catch (A2AError | A2AException | ExecutionException | TimeoutException e) {
-                    LOG.warn("Attempt {}/{} failed to connect to Remediation agent via A2A at {}: {}",
-                            attempt, maxRetries, remediationAgentUrl, e.getMessage());
-                    this.a2aClient = null;
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    LOG.warn("Interrupted while waiting for Remediation agent response via A2A");
-                    break;
-                }
-
-                if (attempt < maxRetries) {
-                    try {
-                        Thread.sleep(500);
-                    } catch (InterruptedException ignored) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                LOG.info("Task {} dispatched successfully to remediation: HTTP {}", diagnosedTask.taskId(), response.statusCode());
+            } else {
+                LOG.warn("Remediation service returned HTTP {} for task {}", response.statusCode(), diagnosedTask.taskId());
             }
-
-            LOG.error("Failed to dispatch task {} to Remediation agent after {} attempts via A2A",
-                    diagnosedTask.taskId(), maxRetries);
-        } catch (JsonProcessingException e) {
-            LOG.error("Failed to serialize task payload for Remediation A2A dispatch: {}", e.getMessage());
+        } catch (Exception e) {
+            LOG.warn("Could not dispatch task {} to remediation agent (offline or unavailable): {}",
+                    diagnosedTask.taskId(), e.getMessage());
         }
+    }
+
+    private String serializeTask(IncidentTask task) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{");
+        sb.append("\"taskId\":\"").append(task.taskId()).append("\",");
+        sb.append("\"sourceAgent\":\"").append(escapeJson(task.sourceAgent())).append("\",");
+        sb.append("\"targetAgent\":\"").append(escapeJson(task.targetAgent())).append("\",");
+        sb.append("\"status\":\"").append(task.status().name()).append("\",");
+        sb.append("\"incidentId\":\"").append(escapeJson(task.payload().incidentId())).append("\",");
+        sb.append("\"service\":\"").append(escapeJson(task.payload().service())).append("\",");
+
+        task.diagnosis().ifPresent(d -> {
+            sb.append("\"diagnosis\":{");
+            sb.append("\"rootCauseSummary\":\"").append(escapeJson(d.rootCauseSummary())).append("\",");
+            sb.append("\"affectedFile\":\"").append(escapeJson(d.affectedFile())).append("\",");
+            sb.append("\"affectedLine\":").append(d.affectedLine()).append(",");
+            sb.append("\"failureMechanism\":\"").append(escapeJson(d.failureMechanism())).append("\",");
+            sb.append("\"confidenceScore\":").append(d.confidenceScore());
+            sb.append("},");
+        });
+
+        sb.append("\"payload\":{");
+        sb.append("\"incidentId\":\"").append(escapeJson(task.payload().incidentId())).append("\",");
+        sb.append("\"service\":\"").append(escapeJson(task.payload().service())).append("\",");
+        sb.append("\"errorRate\":").append(task.payload().errorRate()).append(",");
+        sb.append("\"p99LatencyMs\":").append(task.payload().p99LatencyMs());
+        sb.append("}");
+
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private String escapeJson(String s) {
+        if (s == null) return "";
+        return s.replace("\"", "\\\"").replace("\n", " ");
     }
 }

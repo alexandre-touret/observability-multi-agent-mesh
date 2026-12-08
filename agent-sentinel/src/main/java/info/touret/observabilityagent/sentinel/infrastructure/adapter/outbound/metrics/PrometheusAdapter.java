@@ -13,7 +13,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 @ApplicationScoped
-public class PrometheusAdapter implements PrometheusMetricsPort {
+public final class PrometheusAdapter implements PrometheusMetricsPort {
 
     private final String prometheusUrl;
     private final HttpClient httpClient;

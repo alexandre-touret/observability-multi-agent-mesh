@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @ApplicationScoped
-public class JGitRepositoryAdapter implements GitRepositoryPort {
+public final class JGitRepositoryAdapter implements GitRepositoryPort {
 
     private final String gitServerUrl;
     private final Map<String, Path> branchWorkspaces = new ConcurrentHashMap<>();

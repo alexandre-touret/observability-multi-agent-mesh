@@ -18,7 +18,7 @@ import java.time.Duration;
 import java.util.Map;
 
 @ApplicationScoped
-public class SentinelLockReleaseClient implements SentinelLockReleasePort {
+public final class SentinelLockReleaseClient implements SentinelLockReleasePort {
 
     private static final Logger LOG = LoggerFactory.getLogger(SentinelLockReleaseClient.class);
 

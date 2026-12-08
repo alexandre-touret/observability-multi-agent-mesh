@@ -3,6 +3,16 @@ package info.touret.observabilityagent.sentinel.domain.model;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Value Object combining log symptoms and Prometheus metrics at incident creation.
+ * <p>This object is immutable and unconditionally thread-safe.</p>
+ *
+ * @param incidentId unique incident identifier (e.g. INC-8492)
+ * @param service impacted service name
+ * @param symptoms observable list of symptoms
+ * @param logSnippet log excerpt exhibiting the anomaly
+ * @param metricsSnapshot captured Prometheus metrics
+ */
 public record TelemetrySnapshot(
         String incidentId,
         String service,
@@ -17,12 +27,8 @@ public record TelemetrySnapshot(
         if (symptoms.isEmpty()) {
             throw new IllegalArgumentException("symptoms must contain at least one symptom");
         }
+        symptoms = List.copyOf(symptoms);
         Objects.requireNonNull(logSnippet, "logSnippet must not be null");
-        if (logSnippet.isBlank()) {
-            throw new IllegalArgumentException("logSnippet must not be blank");
-        }
-        if (metricsSnapshot == null) {
-            metricsSnapshot = MetricsSnapshot.empty();
-        }
+        Objects.requireNonNull(metricsSnapshot, "metricsSnapshot must not be null");
     }
 }

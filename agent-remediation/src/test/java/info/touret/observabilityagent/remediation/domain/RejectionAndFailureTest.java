@@ -17,12 +17,13 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class RejectionAndFailureTest {
 
     @Test
-    void shouldRejectTaskAndDiscardBranch() {
+    void should_reject_task_and_discard_branch_when_human_rejects() {
+        // Arrange (Given)
         TaskStore store = new TaskStore();
         AtomicBoolean discarded = new AtomicBoolean(false);
         AtomicBoolean lockReleased = new AtomicBoolean(false);
@@ -42,8 +43,8 @@ class RejectionAndFailureTest {
         );
 
         String taskIdStr = "77777777-7777-7777-7777-777777777777";
-        DiagnosticReport diag = new DiagnosticReport("NPE", "PaymentProcessor.java", 42, "Null account", 0.95);
-        CandidateRemediation remediation = new CandidateRemediation("fix/inc-2", "diff", new SandboxTestResult(2, 0, 0, 0, 50));
+        DiagnosticReport diag = DiagnosticReport.of("NPE", "PaymentProcessor.java", 42, "Null account", 0.95);
+        CandidateRemediation remediation = CandidateRemediation.of("fix/inc-2", "diff", SandboxTestResult.passed(2, 50));
 
         IncidentTask task = new IncidentTask(
                 TaskId.fromString(taskIdStr),
@@ -60,10 +61,13 @@ class RejectionAndFailureTest {
         );
         store.put(task);
 
+        // Act (When)
         IncidentTask rejected = useCase.processApproval(taskIdStr, ApprovalDecision.REJECT, "alexandre", "Needs better fix");
 
-        assertEquals("REJECTED", rejected.status().name());
-        assertTrue(discarded.get());
-        assertTrue(lockReleased.get());
+        // Assert (Then)
+        assertThat(rejected.status().name()).isEqualTo("REJECTED");
+        assertThat(rejected.status()).isInstanceOf(TaskStatus.Rejected.class);
+        assertThat(discarded.get()).isTrue();
+        assertThat(lockReleased.get()).isTrue();
     }
 }

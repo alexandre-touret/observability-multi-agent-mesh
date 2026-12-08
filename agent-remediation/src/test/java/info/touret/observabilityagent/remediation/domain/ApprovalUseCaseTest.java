@@ -17,12 +17,13 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ApprovalUseCaseTest {
 
     @Test
-    void shouldApproveTaskAndTransitionToCompleted() {
+    void should_approve_task_and_transition_to_completed_when_human_approves() {
+        // Arrange (Given)
         TaskStore store = new TaskStore();
         AtomicBoolean merged = new AtomicBoolean(false);
         AtomicBoolean lockReleased = new AtomicBoolean(false);
@@ -42,8 +43,8 @@ class ApprovalUseCaseTest {
         );
 
         String taskIdStr = "66666666-6666-6666-6666-666666666666";
-        DiagnosticReport diag = new DiagnosticReport("NPE", "PaymentProcessor.java", 42, "Null account", 0.95);
-        CandidateRemediation remediation = new CandidateRemediation("fix/inc-1", "diff", new SandboxTestResult(2, 0, 0, 0, 50));
+        DiagnosticReport diag = DiagnosticReport.of("NPE", "PaymentProcessor.java", 42, "Null account", 0.95);
+        CandidateRemediation remediation = CandidateRemediation.of("fix/inc-1", "diff", SandboxTestResult.passed(2, 50));
 
         IncidentTask task = new IncidentTask(
                 TaskId.fromString(taskIdStr),
@@ -60,10 +61,13 @@ class ApprovalUseCaseTest {
         );
         store.put(task);
 
+        // Act (When)
         IncidentTask approved = useCase.processApproval(taskIdStr, ApprovalDecision.APPROVE, "alexandre", "Looks good");
 
-        assertEquals("COMPLETED", approved.status().name());
-        assertTrue(merged.get());
-        assertTrue(lockReleased.get());
+        // Assert (Then)
+        assertThat(approved.status().name()).isEqualTo("COMPLETED");
+        assertThat(approved.status()).isInstanceOf(TaskStatus.Completed.class);
+        assertThat(merged.get()).isTrue();
+        assertThat(lockReleased.get()).isTrue();
     }
 }

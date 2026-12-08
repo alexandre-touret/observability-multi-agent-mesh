@@ -12,7 +12,7 @@ import org.a2aproject.sdk.spec.TransportProtocol;
 import java.util.List;
 
 @ApplicationScoped
-public class AgentCardProducer {
+public final class AgentCardProducer {
 
     @Produces
     @PublicAgentCard

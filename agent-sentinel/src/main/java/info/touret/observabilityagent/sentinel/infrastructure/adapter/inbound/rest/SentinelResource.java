@@ -15,11 +15,15 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+/**
+ * Inbound REST adapter for Sentinel operations.
+ */
 @Path("/api/sentinel")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-public class SentinelResource {
+public final class SentinelResource {
 
     private final IngestTelemetryUseCase ingestTelemetryUseCase;
     private final QuerySentinelStatusUseCase querySentinelStatusUseCase;
@@ -28,9 +32,9 @@ public class SentinelResource {
     public SentinelResource(IngestTelemetryUseCase ingestTelemetryUseCase,
                             QuerySentinelStatusUseCase querySentinelStatusUseCase,
                             ListSentinelTasksUseCase listSentinelTasksUseCase) {
-        this.ingestTelemetryUseCase = ingestTelemetryUseCase;
-        this.querySentinelStatusUseCase = querySentinelStatusUseCase;
-        this.listSentinelTasksUseCase = listSentinelTasksUseCase;
+        this.ingestTelemetryUseCase = Objects.requireNonNull(ingestTelemetryUseCase, "ingestTelemetryUseCase must not be null");
+        this.querySentinelStatusUseCase = Objects.requireNonNull(querySentinelStatusUseCase, "querySentinelStatusUseCase must not be null");
+        this.listSentinelTasksUseCase = Objects.requireNonNull(listSentinelTasksUseCase, "listSentinelTasksUseCase must not be null");
     }
 
     public record IngestLogRequest(String service, String logMessage) {}

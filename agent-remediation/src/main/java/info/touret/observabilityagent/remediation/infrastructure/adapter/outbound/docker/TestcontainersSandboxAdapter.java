@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 @ApplicationScoped
-public class TestcontainersSandboxAdapter implements SandboxExecutionPort {
+public final class TestcontainersSandboxAdapter implements SandboxExecutionPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(TestcontainersSandboxAdapter.class);
 

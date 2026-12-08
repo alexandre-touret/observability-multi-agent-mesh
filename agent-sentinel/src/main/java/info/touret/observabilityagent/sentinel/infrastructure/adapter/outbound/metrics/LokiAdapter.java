@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 @ApplicationScoped
-public class LokiAdapter implements LokiLogsPort {
+public final class LokiAdapter implements LokiLogsPort {
 
     private final String lokiUrl;
     private final HttpClient httpClient;

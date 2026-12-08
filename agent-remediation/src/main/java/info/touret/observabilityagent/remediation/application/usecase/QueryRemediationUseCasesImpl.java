@@ -1,5 +1,6 @@
 package info.touret.observabilityagent.remediation.application.usecase;
 
+import info.touret.observabilityagent.remediation.domain.model.CandidateRemediation;
 import info.touret.observabilityagent.remediation.domain.model.IncidentTask;
 import info.touret.observabilityagent.remediation.domain.port.inbound.ListRemediationTasksUseCase;
 import info.touret.observabilityagent.remediation.domain.port.inbound.ListRemediationsUseCase;
@@ -7,15 +8,19 @@ import info.touret.observabilityagent.remediation.domain.port.inbound.QueryTaskU
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Application service implementing remediation queries and task listing.
+ */
 @ApplicationScoped
-public class QueryRemediationUseCasesImpl implements QueryTaskUseCase, ListRemediationTasksUseCase, ListRemediationsUseCase {
+public final class QueryRemediationUseCasesImpl implements QueryTaskUseCase, ListRemediationTasksUseCase, ListRemediationsUseCase {
 
     private final TaskStore taskStore;
 
     public QueryRemediationUseCasesImpl(TaskStore taskStore) {
-        this.taskStore = taskStore;
+        this.taskStore = Objects.requireNonNull(taskStore, "taskStore must not be null");
     }
 
     @Override

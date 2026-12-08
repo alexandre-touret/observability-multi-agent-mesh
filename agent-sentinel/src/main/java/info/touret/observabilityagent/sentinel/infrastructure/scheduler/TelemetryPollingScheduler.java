@@ -8,7 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 
 @ApplicationScoped
-public class TelemetryPollingScheduler {
+public final class TelemetryPollingScheduler {
 
     private final LokiLogsPort lokiLogsPort;
     private final IngestTelemetryUseCase ingestTelemetryUseCase;

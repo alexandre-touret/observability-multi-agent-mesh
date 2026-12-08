@@ -1,5 +1,8 @@
 package info.touret.observabilityagent.remediation.domain.port.outbound;
 
+/**
+ * Outbound port (SPI) for Git repository operations.
+ */
 public interface GitRepositoryPort {
 
     String cloneAndCreateBranch(String branchName);

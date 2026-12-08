@@ -9,7 +9,7 @@ import jakarta.ws.rs.core.Response;
 
 @Path("/api/remediation")
 @Produces(MediaType.APPLICATION_JSON)
-public class HeadlessApprovalResource {
+public final class HeadlessApprovalResource {
 
     private final ListRemediationsUseCase listRemediationsUseCase;
 

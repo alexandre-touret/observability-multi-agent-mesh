@@ -75,6 +75,14 @@
                 <scope>import</scope>
             </dependency>
 
+            <!-- AssertJ Fluent Assertions -->
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>3.27.3</version>
+                <scope>test</scope>
+            </dependency>
+
             <!-- ArchUnit JUnit 5 -->
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
-public class DiagnosticAgentExecutor implements AgentExecutor {
+public final class DiagnosticAgentExecutor implements AgentExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(DiagnosticAgentExecutor.class);
 

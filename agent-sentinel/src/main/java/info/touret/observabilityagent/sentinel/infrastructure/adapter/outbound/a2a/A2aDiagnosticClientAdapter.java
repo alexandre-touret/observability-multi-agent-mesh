@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 @ApplicationScoped
-public class A2aDiagnosticClientAdapter implements A2aTaskDispatcherPort {
+public final class A2aDiagnosticClientAdapter implements A2aTaskDispatcherPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(A2aDiagnosticClientAdapter.class);
 

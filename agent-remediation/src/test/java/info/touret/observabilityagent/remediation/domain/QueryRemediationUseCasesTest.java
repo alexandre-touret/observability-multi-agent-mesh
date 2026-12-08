@@ -16,17 +16,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class QueryRemediationUseCasesTest {
 
     @Test
-    void shouldListRemediationsUsingStream() {
+    void should_list_remediations_using_stream() {
+        // Arrange (Given)
         TaskStore store = new TaskStore();
         QueryRemediationUseCasesImpl queryService = new QueryRemediationUseCasesImpl(store);
 
         // 1. Task without remediation
-        TaskId idWithoutRemediation = new TaskId(UUID.randomUUID());
+        TaskId idWithoutRemediation = TaskId.generate();
         IncidentTask task1 = new IncidentTask(
                 idWithoutRemediation,
                 "agent-diagnostic",
@@ -36,18 +37,18 @@ class QueryRemediationUseCasesTest {
                 Instant.now(),
                 "INC-101",
                 "mock-target-app",
-                new DiagnosticReport("NPE", "PaymentProcessor.java", 42, "Null account", 0.95),
+                DiagnosticReport.of("NPE", "PaymentProcessor.java", 42, "Null account", 0.95),
                 Optional.empty(),
                 Optional.empty()
         );
         store.put(task1);
 
         // 2. Task with remediation
-        TaskId idWithRemediation = new TaskId(UUID.randomUUID());
-        CandidateRemediation remediation = new CandidateRemediation(
+        TaskId idWithRemediation = TaskId.generate();
+        CandidateRemediation remediation = CandidateRemediation.of(
                 "fix/INC-102",
                 "diff --git a/PaymentProcessor.java",
-                new SandboxTestResult(5, 0, 0, 0, 120)
+                SandboxTestResult.passed(5, 120)
         );
         IncidentTask task2 = new IncidentTask(
                 idWithRemediation,
@@ -58,23 +59,24 @@ class QueryRemediationUseCasesTest {
                 Instant.now(),
                 "INC-102",
                 "mock-target-app",
-                new DiagnosticReport("NPE", "PaymentProcessor.java", 42, "Null account", 0.95),
+                DiagnosticReport.of("NPE", "PaymentProcessor.java", 42, "Null account", 0.95),
                 Optional.of(remediation),
                 Optional.empty()
         );
         store.put(task2);
 
-        // Execute listRemediations
+        // Act (When)
         List<RemediationItem> items = queryService.listRemediations();
 
-        assertEquals(1, items.size());
+        // Assert (Then)
+        assertThat(items).hasSize(1);
         RemediationItem item = items.getFirst();
-        assertEquals(idWithRemediation.toString(), item.taskId());
-        assertEquals("fix/INC-102", item.gitBranch());
-        assertEquals("diff --git a/PaymentProcessor.java", item.diff());
-        assertEquals(5, item.testsRun());
-        assertEquals(0, item.failures());
-        assertEquals(0, item.errors());
-        assertEquals(120, item.executionTimeMs());
+        assertThat(item.taskId()).isEqualTo(idWithRemediation.toString());
+        assertThat(item.gitBranch()).isEqualTo("fix/INC-102");
+        assertThat(item.diff()).isEqualTo("diff --git a/PaymentProcessor.java");
+        assertThat(item.testsRun()).isEqualTo(5);
+        assertThat(item.failures()).isEqualTo(0);
+        assertThat(item.errors()).isEqualTo(0);
+        assertThat(item.executionTimeMs()).isEqualTo(120);
     }
 }
