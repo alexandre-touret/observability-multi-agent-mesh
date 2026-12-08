@@ -4,5 +4,5 @@ import info.touret.observabilityagent.sentinel.domain.model.IncidentTask;
 
 public interface A2aTaskDispatcherPort {
 
-    void dispatch(IncidentTask task);
+    boolean dispatch(IncidentTask task);
 }

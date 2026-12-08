@@ -49,14 +49,17 @@
 
 ---
 
-## 4. LLM Diagnostic & Remediation Architecture (Gemini 2.5 Flash)
+## 4. LLM Diagnostic & Remediation Architecture (Gemini 2.5 Flash via Vertex AI & gcloud ADC)
 
-- **Decision**: `io.quarkiverse.langchain4j:quarkus-langchain4j-google-gemini` with `gemini-2.5-flash`:
-  - `temperature = 0.0`, `max-output-tokens = 4096`.
-  - **Diagnostic**: Receives the Loki log stacktrace + Prometheus metrics snapshot. Prompts Gemini to locate the faulty class, method, and line, returning a structured JSON root-cause record.
-  - **Remediation**: Clones `mock-target-app` from the Docker Compose Git server, creates branch `fix/<incidentId>`, prompts Gemini for the minimal source patch, and writes the diff.
+- **Decision**: Use `io.quarkiverse.langchain4j:quarkus-langchain4j-vertex-ai-gemini` with `gemini-2.5-flash`:
+  - **Authentication**: Google Cloud Application Default Credentials (ADC) populated prior to service startup via `gcloud auth application-default login` (or `gcloud auth application login`), removing dependency on manual API keys (`GEMINI_API_KEY`).
+  - **Configuration**: `quarkus.langchain4j.vertexai.gemini.project-id=${GCP_PROJECT_ID:dummy-project}`, `quarkus.langchain4j.vertexai.gemini.location=${GCP_LOCATION:us-central1}`, `temperature = 0.0`, `max-output-tokens = 4096`.
+  - **Diagnostic**: Receives the Loki log stacktrace + Prometheus metrics snapshot. Prompts Vertex AI Gemini to locate the faulty class, method, and line, returning a structured JSON root-cause record.
+  - **Remediation**: Clones `mock-target-app` from the Docker Compose Git server, creates branch `fix/<incidentId>`, prompts Vertex AI Gemini for the minimal source patch, and writes the diff.
   - Single-pass linear execution: exactly 1 patch generation attempt, zero autonomous multi-turn loops.
-- **Rationale**: Mandatory per `AGENTS.md` Section 6. Temperature 0.0 guarantees determinism and reproducibility.
+- **Rationale**: Vertex AI with Google Cloud ADC aligns with enterprise Google Cloud authentication best practices. `gcloud auth application-default login` allows seamless developer and SRE local authentication prior to starting the agents without storing or distributing raw API keys. Temperature 0.0 guarantees determinism and reproducibility.
+- **Alternatives Considered**:
+  - *Google AI Studio API Key (`quarkus-langchain4j-ai-gemini`)*: Replaced in favor of Google Cloud ADC (`gcloud auth application-default login`) for enhanced security and enterprise GCP IAM governance.
 
 ---
 

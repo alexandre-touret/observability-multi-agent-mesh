@@ -4,6 +4,7 @@ import info.touret.observabilityagent.sentinel.domain.port.outbound.LokiLogsPort
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -43,8 +44,10 @@ public class LokiAdapter implements LokiLogsPort {
                 // In a simplified lightweight parser, return response lines
                 return List.of(response.body());
             }
-        } catch (Exception ignored) {
+        } catch (IOException ignored) {
             // Non-blocking fallback for resilience
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
         return Collections.emptyList();
     }

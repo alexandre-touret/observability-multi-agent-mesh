@@ -10,10 +10,17 @@
 - **Java Development Kit**: JDK 25 (e.g., Eclipse Temurin 25)
 - **Container Runtime**: Docker & Docker Compose v2+
 - **Build Tool**: Maven 3.9+ (or included `./mvnw`)
-- **LLM Credentials**: Valid Google Gemini API Key:
+- **Google Cloud SDK & Authentication (prior to startup)**:
+  Authenticate via Google Cloud Application Default Credentials (ADC) before starting the agent mesh:
   ```bash
-  export GEMINI_API_KEY="your-gemini-api-key"
+  # Authenticate Google Cloud ADC prior to startup
+  gcloud auth application-default login
+
+  # Set your target Google Cloud Project ID and Vertex AI Region
+  export GCP_PROJECT_ID="your-gcp-project-id"
+  export GCP_LOCATION="us-central1"
   ```
+  *(Alternatively run `infrastructure/scripts/setup-gcloud-auth.sh` which validates or executes the authentication check).*
 
 ---
 

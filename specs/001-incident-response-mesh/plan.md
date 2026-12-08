@@ -20,7 +20,7 @@ The remote target environment is provisioned via Docker Compose in `infrastructu
 
 **Primary Dependencies**:
 - Quarkus 3.x (`quarkus-resteasy-reactive`, `quarkus-resteasy-reactive-jackson`, `quarkus-rest-client-reactive`, `quarkus-scheduler`)
-- LangChain4j Google Gemini (`io.quarkiverse.langchain4j:quarkus-langchain4j-google-gemini` with `gemini-2.5-flash`, temperature 0.0)
+- LangChain4j Vertex AI Gemini (`io.quarkiverse.langchain4j:quarkus-langchain4j-vertex-ai-gemini` with `gemini-2.5-flash`, temperature 0.0, authenticated via Google Cloud ADC from `gcloud auth application-default login` prior to startup)
 - MapStruct (`org.mapstruct:mapstruct` with `componentModel = "jakarta-cdi"`)
 - JGit / Git CLI for remote Git server operations
 - Testcontainers / Docker client for disposable sandbox test execution

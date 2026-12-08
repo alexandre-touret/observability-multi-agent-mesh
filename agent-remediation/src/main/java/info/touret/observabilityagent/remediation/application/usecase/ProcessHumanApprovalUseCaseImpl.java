@@ -38,19 +38,20 @@ public class ProcessHumanApprovalUseCaseImpl implements ProcessHumanApprovalUseC
         if (decision == ApprovalDecision.APPROVE) {
             gitRepositoryPort.mergeAndPush(branchName);
             IncidentTask completedTask = task.withCompleted("APPROVE", reviewer, notes);
-            taskStore.put(completedTask);
-            if (sentinelLockReleasePort != null) {
-                sentinelLockReleasePort.releaseLock(taskId);
-            }
+            extracted(taskId, completedTask);
             return completedTask;
         } else {
             gitRepositoryPort.discardBranch(branchName);
             IncidentTask rejectedTask = task.withRejected(notes != null ? notes : "Rejected by reviewer");
-            taskStore.put(rejectedTask);
-            if (sentinelLockReleasePort != null) {
-                sentinelLockReleasePort.releaseLock(taskId);
-            }
+            extracted(taskId, rejectedTask);
             return rejectedTask;
+        }
+    }
+
+    private void extracted(String taskId, IncidentTask completedTask) {
+        taskStore.put(completedTask);
+        if (sentinelLockReleasePort != null) {
+            sentinelLockReleasePort.releaseLock(taskId);
         }
     }
 }

@@ -6,7 +6,6 @@ import info.touret.observabilityagent.remediation.domain.port.inbound.ListRemedi
 import info.touret.observabilityagent.remediation.domain.port.inbound.QueryTaskUseCase;
 import jakarta.enterprise.context.ApplicationScoped;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,18 +36,17 @@ public class QueryRemediationUseCasesImpl implements QueryTaskUseCase, ListRemed
 
     @Override
     public List<RemediationItem> listRemediations() {
-        List<RemediationItem> list = new ArrayList<>();
-        for (IncidentTask task : taskStore.all()) {
-            task.remediation().ifPresent(r -> list.add(new RemediationItem(
-                    task.taskId().toString(),
-                    r.gitBranch(),
-                    r.unifiedDiff(),
-                    r.testResult().testsRun(),
-                    r.testResult().failures(),
-                    r.testResult().errors(),
-                    r.testResult().executionTimeMs()
-            )));
-        }
-        return list;
+        return taskStore.all().stream()
+                .flatMap(task -> task.remediation().stream()
+                        .map(r -> new RemediationItem(
+                                task.taskId().toString(),
+                                r.gitBranch(),
+                                r.unifiedDiff(),
+                                r.testResult().testsRun(),
+                                r.testResult().failures(),
+                                r.testResult().errors(),
+                                r.testResult().executionTimeMs()
+                        )))
+                .toList();
     }
 }

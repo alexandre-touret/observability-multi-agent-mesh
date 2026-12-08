@@ -14,7 +14,7 @@ class IncidentDetectionTest {
     void shouldTriggerIncidentWhenLogErrorKeywordPresent() {
         TelemetryDetectionUseCaseImpl useCase = new TelemetryDetectionUseCaseImpl(
                 svc -> new MetricsSnapshot(0.42, 1200),
-                task -> {}
+                task -> true
         );
 
         IngestTelemetryUseCase.IngestionResult result = useCase.ingestLog(
@@ -32,7 +32,7 @@ class IncidentDetectionTest {
     void shouldIgnoreNormalLogEntriesWithoutError() {
         TelemetryDetectionUseCaseImpl useCase = new TelemetryDetectionUseCaseImpl(
                 svc -> MetricsSnapshot.empty(),
-                task -> {}
+                task -> true
         );
 
         IngestTelemetryUseCase.IngestionResult result = useCase.ingestLog(
@@ -49,7 +49,7 @@ class IncidentDetectionTest {
     void shouldDropNewTriggersWhenIncidentIsAlreadyActive() {
         TelemetryDetectionUseCaseImpl useCase = new TelemetryDetectionUseCaseImpl(
                 svc -> new MetricsSnapshot(0.10, 500),
-                task -> {}
+                task -> true
         );
 
         // First error

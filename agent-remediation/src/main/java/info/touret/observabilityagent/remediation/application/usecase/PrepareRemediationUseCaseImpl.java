@@ -1,5 +1,6 @@
 package info.touret.observabilityagent.remediation.application.usecase;
 
+import info.touret.observabilityagent.remediation.domain.exception.RemediationException;
 import info.touret.observabilityagent.remediation.domain.model.CandidateRemediation;
 import info.touret.observabilityagent.remediation.domain.model.IncidentTask;
 import info.touret.observabilityagent.remediation.domain.model.SandboxTestResult;
@@ -9,9 +10,16 @@ import info.touret.observabilityagent.remediation.domain.port.outbound.Remediati
 import info.touret.observabilityagent.remediation.domain.port.outbound.SandboxExecutionPort;
 import info.touret.observabilityagent.remediation.domain.port.outbound.SentinelLockReleasePort;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Objects;
 
 @ApplicationScoped
 public class PrepareRemediationUseCaseImpl implements PrepareRemediationUseCase {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PrepareRemediationUseCaseImpl.class);
 
     private final RemediationLlmPort remediationLlmPort;
     private final GitRepositoryPort gitRepositoryPort;
@@ -36,6 +44,9 @@ public class PrepareRemediationUseCaseImpl implements PrepareRemediationUseCase 
         String branchName = "fix/" + (task.incidentId() != null ? task.incidentId().toLowerCase() : task.taskId().toString().substring(0, 8));
 
         try {
+            LOG.info("Starting remediation for task {}, incidentId={}, affectedFile={}",
+                    task.taskId(), task.incidentId(), task.diagnosis().affectedFile());
+
             String workspace = gitRepositoryPort.cloneAndCreateBranch(branchName);
             String affectedFile = task.diagnosis().affectedFile();
             String sourceContent = gitRepositoryPort.readSourceFile(branchName, affectedFile);
@@ -46,11 +57,15 @@ public class PrepareRemediationUseCaseImpl implements PrepareRemediationUseCase 
             SandboxTestResult testResult = sandboxExecutionPort.runTests(workspace);
 
             if (testResult.isSuccess()) {
+                LOG.info("Sandbox verification SUCCEEDED for task {}: {} tests passed, 0 failures. Transitioning to INPUT_REQUIRED for human approval.",
+                        task.taskId(), testResult.testsRun());
                 CandidateRemediation candidate = new CandidateRemediation(branchName, patchDiff, testResult);
                 IncidentTask inputRequiredTask = task.withRemediation(candidate);
                 taskStore.put(inputRequiredTask);
                 return inputRequiredTask;
             } else {
+                LOG.warn("Sandbox verification FAILED for task {}: failures={}, errors={}. Discarding branch and releasing Sentinel lock.",
+                        task.taskId(), testResult.failures(), testResult.errors());
                 // Verification failure in single-pass model -> immediate FAILED
                 gitRepositoryPort.discardBranch(branchName);
                 if (sentinelLockReleasePort != null) {
@@ -60,14 +75,22 @@ public class PrepareRemediationUseCaseImpl implements PrepareRemediationUseCase 
                 taskStore.put(failedTask);
                 return failedTask;
             }
-        } catch (Exception e) {
-            gitRepositoryPort.discardBranch(branchName);
-            if (sentinelLockReleasePort != null) {
-                sentinelLockReleasePort.releaseLock(task.taskId().toString());
-            }
-            IncidentTask failedTask = task.withFailed("Remediation execution failed: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
-            taskStore.put(failedTask);
-            return failedTask;
+        } catch (RemediationException e) {
+            return getIncidentTask(task,"Remediation execution failed for task {}: {}",e,branchName);
+        } catch (RuntimeException e) {
+            return getIncidentTask(task, "Unexpected runtime error during remediation execution for task {}: {}",e, branchName);
         }
+    }
+
+    private @NonNull IncidentTask getIncidentTask(IncidentTask task,String message, RuntimeException e, String branchName) {
+        Objects.requireNonNullElse(message,"Unexpected error {} : {}");
+        LOG.error(message, task.taskId(), e.getMessage(), e);
+        gitRepositoryPort.discardBranch(branchName);
+        if (sentinelLockReleasePort != null) {
+            sentinelLockReleasePort.releaseLock(task.taskId().toString());
+        }
+        IncidentTask failedTask = task.withFailed("Remediation execution failed: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+        taskStore.put(failedTask);
+        return failedTask;
     }
 }

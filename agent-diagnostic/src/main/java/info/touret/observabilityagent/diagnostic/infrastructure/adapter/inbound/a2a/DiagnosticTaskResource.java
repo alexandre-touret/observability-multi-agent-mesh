@@ -37,57 +37,6 @@ public class DiagnosticTaskResource {
         this.listDiagnosticTasksUseCase = listDiagnosticTasksUseCase;
     }
 
-    @POST
-    public Response receiveTask(Map<String, Object> rawTask) {
-        if (rawTask == null || !rawTask.containsKey("taskId")) {
-            return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("error", "taskId is required")).build();
-        }
-
-        TaskId taskId = TaskId.fromString((String) rawTask.get("taskId"));
-        String sourceAgent = (String) rawTask.getOrDefault("sourceAgent", "agent-sentinel");
-        String targetAgent = (String) rawTask.getOrDefault("targetAgent", "agent-diagnostic");
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> payloadMap = (Map<String, Object>) rawTask.getOrDefault("payload", Collections.emptyMap());
-        String incidentId = (String) payloadMap.getOrDefault("incidentId", "INC-0001");
-        String service = (String) payloadMap.getOrDefault("service", "mock-target-app");
-        @SuppressWarnings("unchecked")
-        List<String> symptoms = (List<String>) payloadMap.getOrDefault("symptoms", List.of("Unknown error"));
-        String logSnippet = (String) payloadMap.getOrDefault("logSnippet", "ERROR in service");
-
-        double errorRate = 0.0;
-        long latency = 0;
-        if (payloadMap.containsKey("metricsSnapshot") && payloadMap.get("metricsSnapshot") instanceof Map<?, ?> m) {
-            Object er = m.get("errorRate");
-            if (er instanceof Number n) errorRate = n.doubleValue();
-            Object lat = m.get("p99LatencyMs");
-            if (lat instanceof Number n) latency = n.longValue();
-        }
-
-        TelemetrySnapshot snapshot = new TelemetrySnapshot(
-                incidentId,
-                service,
-                symptoms,
-                logSnippet,
-                errorRate,
-                latency
-        );
-
-        IncidentTask task = new IncidentTask(
-                taskId,
-                sourceAgent,
-                targetAgent,
-                new TaskStatus.Submitted(),
-                Instant.now(),
-                Instant.now(),
-                snapshot,
-                Optional.empty()
-        );
-
-        IncidentTask diagnosed = performDiagnosisUseCase.diagnose(task);
-        return Response.ok(toMap(diagnosed)).build();
-    }
-
     @GET
     public Response listTasks() {
         List<IncidentTask> tasks = listDiagnosticTasksUseCase.listTasks();

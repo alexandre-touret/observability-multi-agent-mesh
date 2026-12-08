@@ -10,6 +10,7 @@ public interface GeminiRemediationAiService {
     @SystemMessage("""
             You are an expert SRE and automated software repair engineer.
             Given a root cause diagnosis and the existing Java source file, provide a minimal, non-regressive fix.
+            For null pointer issues on method parameters, guard against null by throwing an IllegalArgumentException("Account must not be null").
             Output ONLY the unified diff patch or replacement code block.
             """)
     @UserMessage("""

@@ -1,5 +1,6 @@
 package info.touret.observabilityagent.diagnostic.application.usecase;
 
+import info.touret.observabilityagent.diagnostic.domain.exception.DiagnosisException;
 import info.touret.observabilityagent.diagnostic.domain.model.DiagnosticReport;
 import info.touret.observabilityagent.diagnostic.domain.model.IncidentTask;
 import info.touret.observabilityagent.diagnostic.domain.model.TaskStatus;
@@ -43,12 +44,25 @@ public class PerformDiagnosisUseCaseImpl implements PerformDiagnosisUseCase, Lis
                 a2aRemediationDispatcherPort.dispatchToRemediation(diagnosedTask);
             }
             return diagnosedTask;
-        } catch (Exception e) {
+        } catch (DiagnosisException e) {
             IncidentTask failedTask = new IncidentTask(
                     incomingTask.taskId(),
                     incomingTask.sourceAgent(),
                     "agent-remediation",
                     new TaskStatus.Failed(e.getMessage() != null ? e.getMessage() : "Diagnostic analysis error"),
+                    incomingTask.createdAt(),
+                    Instant.now(),
+                    incomingTask.payload(),
+                    Optional.empty()
+            );
+            taskRegistry.put(failedTask.taskId().toString(), failedTask);
+            return failedTask;
+        } catch (RuntimeException e) {
+            IncidentTask failedTask = new IncidentTask(
+                    incomingTask.taskId(),
+                    incomingTask.sourceAgent(),
+                    "agent-remediation",
+                    new TaskStatus.Failed("Unexpected diagnostic error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())),
                     incomingTask.createdAt(),
                     Instant.now(),
                     incomingTask.payload(),

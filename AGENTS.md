@@ -210,8 +210,9 @@ public class ArchitectureTest {
    - Mapper les exceptions du domaine vers des codes HTTP appropriés au niveau de l'adaptateur REST.
 
 ### Intégration LLM : LangChain4j & Google Gemini
-1. **Extension Quarkus** :
-   - Dépendance officielle : `io.quarkiverse.langchain4j:quarkus-langchain4j-google-gemini` (pilotée via le BOM Quarkiverse LangChain4j).
+1. **Extension Quarkus & Authentification Google Cloud** :
+   - Dépendance officielle : `io.quarkiverse.langchain4j:quarkus-langchain4j-vertex-ai-gemini` (pilotée via le BOM Quarkiverse LangChain4j).
+   - **Authentification préalable au démarrage** : Authentification via Google Cloud Application Default Credentials (ADC) effectuée préalablement au démarrage des agents via `gcloud auth application-default login` (ou `gcloud auth application login`), éliminant l'usage de clés d'API statiques.
 2. **Encapsulation Hexagonale Stricte** :
    - **Déclaration `@RegisterAiService`** : Les interfaces de services d'IA (ex. `GeminiDiagnosticAiService`, `GeminiRemediationAiService`) sont **exclusivement** déclarées dans `infrastructure.adapter.outbound.llm`.
    - **Adaptateur Sortant** : Une classe CDI (ex. `GeminiDiagnosticAdapter`, `GeminiRemediationAdapter`) injecte le service IA et implémente l'interface de port sortant du domaine (`domain.port.outbound.DiagnosticLlmPort`, `domain.port.outbound.RemediationLlmPort`).
@@ -219,11 +220,12 @@ public class ArchitectureTest {
    - **Interdiction dans le Domaine** : Aucune annotation LangChain4j (`@RegisterAiService`, `@SystemMessage`, `@UserMessage`, `@Description`) ne doit franchir la frontière de l'infrastructure.
 3. **Configuration Standard (`application.properties`)** :
    ```properties
-   # Configuration Google Gemini via Quarkus LangChain4j
-   quarkus.langchain4j.google-gemini.api-key=${GEMINI_API_KEY}
-   quarkus.langchain4j.google-gemini.chat-model.model-id=gemini-2.5-flash
-   quarkus.langchain4j.google-gemini.chat-model.temperature=0.0
-   quarkus.langchain4j.google-gemini.chat-model.max-output-tokens=4096
+   # Configuration Google Gemini Vertex AI via Quarkus LangChain4j (authentifié par gcloud auth ADC)
+   quarkus.langchain4j.vertexai.gemini.project-id=${GCP_PROJECT_ID:dummy-project}
+   quarkus.langchain4j.vertexai.gemini.location=${GCP_LOCATION:us-central1}
+   quarkus.langchain4j.vertexai.gemini.chat-model.model-id=gemini-2.5-flash
+   quarkus.langchain4j.vertexai.gemini.chat-model.temperature=0.0
+   quarkus.langchain4j.vertexai.gemini.chat-model.max-output-tokens=4096
    quarkus.langchain4j.log-requests=false
    quarkus.langchain4j.log-responses=false
    ```

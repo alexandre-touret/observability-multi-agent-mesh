@@ -27,15 +27,41 @@
         <surefire-plugin.version>3.5.2</surefire-plugin.version>
         <testcontainers.version>1.20.4</testcontainers.version>
         <jgit.version>7.1.0.202411261347-r</jgit.version>
+        <a2a-sdk.version>1.5.1.Final</a2a-sdk.version>
+        <protobuf.version>4.36.2</protobuf.version>
+        <proto-google-common-protos.version>2.71.0</proto-google-common-protos.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- Protobuf BOM and Common Protos (ensures Protobuf 4.x compatibility with A2A SDK) -->
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-bom</artifactId>
+                <version>${protobuf.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.google.api.grpc</groupId>
+                <artifactId>proto-google-common-protos</artifactId>
+                <version>${proto-google-common-protos.version}</version>
+            </dependency>
+
             <!-- Quarkus Core BOM -->
             <dependency>
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-bom</artifactId>
                 <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- A2A Java SDK BOM -->
+            <dependency>
+                <groupId>org.a2aproject.sdk</groupId>
+                <artifactId>a2a-java-sdk-bom</artifactId>
+                <version>${a2a-sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

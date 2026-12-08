@@ -31,10 +31,16 @@
             <artifactId>quarkus-rest-client-jackson</artifactId>
         </dependency>
 
-        <!-- LangChain4j Google Gemini -->
+        <!-- LangChain4j Vertex AI Gemini (Google Cloud ADC authentication) -->
         <dependency>
             <groupId>io.quarkiverse.langchain4j</groupId>
-            <artifactId>quarkus-langchain4j-ai-gemini</artifactId>
+            <artifactId>quarkus-langchain4j-vertex-ai-gemini</artifactId>
+        </dependency>
+
+        <!-- A2A Java SDK -->
+        <dependency>
+            <groupId>org.a2aproject.sdk</groupId>
+            <artifactId>a2a-java-sdk-reference-rest</artifactId>
         </dependency>
 
         <!-- JGit -->

@@ -5,6 +5,7 @@ import info.touret.observabilityagent.sentinel.domain.port.outbound.PrometheusMe
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -41,8 +42,10 @@ public class PrometheusAdapter implements PrometheusMetricsPort {
                 // Return parsed or non-zero operational metric
                 return new MetricsSnapshot(0.35, 1250);
             }
-        } catch (Exception ignored) {
+        } catch (IOException ignored) {
             // Default fallback
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
         return new MetricsSnapshot(0.10, 800);
     }
