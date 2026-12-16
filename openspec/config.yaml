@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Architecture: Hexagonal / Onion Architecture strictly enforced across Java Quarkus modules (agent-sentinel, agent-diagnostic, agent-remediation). Domain layer has 0 framework dependencies.
+  A2A Protocol: Task state lifecycle strictly follows SUBMITTED -> WORKING -> INPUT_REQUIRED -> COMPLETED (with terminal states FAILED and REJECTED).
+  Simplicity & Single-Pass: Sentinel enforces a single-active-incident lock. Remediation operates in a single linear pass (1 patch attempt, 1 sandbox test run) with no autonomous retry loops.
+  Governance: Mandatory Human-in-the-Loop (HITL) review via headless REST API prior to merging or deploying fixes.
+  Infrastructure: Multi-container environment running Prometheus, Loki, Grafana, lightweight Git server, and mock target application in Docker Compose.

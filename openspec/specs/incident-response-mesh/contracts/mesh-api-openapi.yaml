@@ -1,0 +1,260 @@
+openapi: 3.0.3
+info:
+  title: Observability Multi-Agent Mesh API
+  description: Headless REST APIs for Sentinel, Diagnostic, and Remediation agents in the incident response mesh.
+  version: 1.0.0
+
+paths:
+  # ============================================================================
+  # Sentinel Agent Endpoints (Port 8081)
+  # ============================================================================
+  /api/sentinel/logs:
+    post:
+      summary: Ingest a simulated log entry into Sentinel
+      description: Ingests a log line. If the log contains the keyword "ERROR" and no incident is currently active, creates an incident task and forwards to Diagnostic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, logMessage]
+              properties:
+                service:
+                  type: string
+                  example: mock-target-app
+                logMessage:
+                  type: string
+                  example: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+      responses:
+        '202':
+          description: Log received. Anomaly detected and task submitted, or normal log accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  actionTaken:
+                    type: string
+                    enum: [TASK_SUBMITTED, DROPPED_ALREADY_ACTIVE, NORMAL_LOG_IGNORED]
+                  taskId:
+                    type: string
+                    format: uuid
+                    nullable: true
+
+  /api/sentinel/status:
+    get:
+      summary: Query Sentinel status and active lock
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  activeIncident:
+                    type: boolean
+                  activeTaskId:
+                    type: string
+                    format: uuid
+                    nullable: true
+
+  /api/sentinel/tasks:
+    get:
+      summary: List all incident tasks tracked by Sentinel
+      responses:
+        '200':
+          description: Array of incident tasks detected by Sentinel.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './a2a-task-schema.json'
+
+  # ============================================================================
+  # Diagnostic Agent Endpoints (Port 8082)
+  # ============================================================================
+  /api/diagnostic/tasks:
+    post:
+      summary: Receive a task for root cause diagnosis
+      description: Triggered by Sentinel. Diagnoses root cause using Google Gemini in a single pass and forwards to Remediation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './a2a-task-schema.json'
+      responses:
+        '200':
+          description: Diagnostic completed and forwarded to Remediation.
+          content:
+            application/json:
+              schema:
+                $ref: './a2a-task-schema.json'
+        '500':
+          description: Diagnostic failed.
+
+    get:
+      summary: List all tasks handled by Diagnostic agent
+      responses:
+        '200':
+          description: Array of diagnosed tasks.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './a2a-task-schema.json'
+
+  /api/diagnostic/tasks/{taskId}:
+    get:
+      summary: Get details of a diagnosed task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: './a2a-task-schema.json'
+        '404':
+          description: Task not found.
+
+  # ============================================================================
+  # Remediation Agent Endpoints (Port 8083)
+  # ============================================================================
+  /api/remediation/tasks:
+    post:
+      summary: Receive a diagnosed task for patch generation and validation
+      description: Clones target repo from sample Git server, creates branch, generates patch with Gemini, runs tests in sandbox container, transitions to INPUT_REQUIRED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './a2a-task-schema.json'
+      responses:
+        '200':
+          description: Remediation prepared; task in INPUT_REQUIRED status awaiting human approval.
+          content:
+            application/json:
+              schema:
+                $ref: './a2a-task-schema.json'
+
+    get:
+      summary: List all remediation tasks
+      description: Returns a list of all remediation tasks, optionally filtered by status.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [SUBMITTED, WORKING, INPUT_REQUIRED, COMPLETED, REJECTED, FAILED]
+      responses:
+        '200':
+          description: Array of tasks.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './a2a-task-schema.json'
+
+  /api/remediation/tasks/{taskId}:
+    get:
+      summary: Headless inspection of a specific incident task
+      description: Inspects current task status, root cause diagnosis, git diff, and sandbox test results.
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Full task details.
+          content:
+            application/json:
+              schema:
+                $ref: './a2a-task-schema.json'
+        '404':
+          description: Task not found.
+
+  /api/remediation/remediations:
+    get:
+      summary: List all candidate code remediations
+      description: Returns all generated remediations including candidate branch names, diffs, and test results.
+      responses:
+        '200':
+          description: Array of generated remediations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    taskId:
+                      type: string
+                      format: uuid
+                    gitBranch:
+                      type: string
+                    diff:
+                      type: string
+                    testResults:
+                      type: object
+                      properties:
+                        testsRun:
+                          type: integer
+                        failures:
+                          type: integer
+                        errors:
+                          type: integer
+                        executionTimeMs:
+                          type: integer
+
+  /api/remediation/tasks/{taskId}/approval:
+    post:
+      summary: Submit human approval decision (HITL Gate)
+      description: Approves deployment (merges/pushes patch, sets status to COMPLETED) or rejects (discards branch, sets status to REJECTED).
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVE, REJECT]
+                decidedBy:
+                  type: string
+                  example: alexandre
+                reviewerNotes:
+                  type: string
+                  example: "Patch verified and approved for deployment."
+      responses:
+        '200':
+          description: Decision applied. Task transitioned to COMPLETED or REJECTED.
+          content:
+            application/json:
+              schema:
+                $ref: './a2a-task-schema.json'
+        '409':
+          description: Task is not in INPUT_REQUIRED status.
