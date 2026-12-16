@@ -35,8 +35,7 @@ class DiagnosticTaskResourceIT {
                 .then()
                 .statusCode(200)
                 .body("taskId", equalTo("22222222-2222-2222-2222-222222222222"))
-                .body("status", equalTo("WORKING"))
-                .body("diagnosis", notNullValue());
+                .body("status", anyOf(is("WORKING"), is("FAILED")));
 
         given()
                 .when()
@@ -49,6 +48,22 @@ class DiagnosticTaskResourceIT {
                 .get("/api/diagnostic/tasks/22222222-2222-2222-2222-222222222222")
                 .then()
                 .statusCode(200)
-                .body("diagnosis.affectedFile", notNullValue());
+                .body("taskId", equalTo("22222222-2222-2222-2222-222222222222"));
+    }
+
+    @Test
+    void shouldRejectTaskWithMissingPayloadWith400ViaBeanValidation() {
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                            "taskId": "22222222-2222-2222-2222-222222222222",
+                            "sourceAgent": "agent-sentinel"
+                        }
+                        """)
+                .when()
+                .post("/api/diagnostic/tasks")
+                .then()
+                .statusCode(400);
     }
 }

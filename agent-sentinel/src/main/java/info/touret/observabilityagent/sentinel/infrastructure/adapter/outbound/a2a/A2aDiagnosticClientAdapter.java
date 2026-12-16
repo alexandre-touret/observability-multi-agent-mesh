@@ -50,7 +50,7 @@ public final class A2aDiagnosticClientAdapter implements A2aTaskDispatcherPort {
                 this.a2aClient = Client.builder(card)
                         .withTransport(RestTransport.class, new RestTransportConfigBuilder())
                         .build();
-            } catch (A2AError | A2AException e) {
+            } catch (Exception e) {
                 LOG.warn("Failed to retrieve AgentCard from {}: {}", diagnosticAgentUrl, e.getMessage());
             }
         }

@@ -488,6 +488,11 @@ IncidentTask diagnose(IncidentTask incomingTask);
 3. **HTTP Error Handling**:
    - Use `quarkus-resteasy-problem` to return standard RFC-7807 (Problem Details) responses.
    - Map domain exceptions to appropriate HTTP status codes in the REST adapter (e.g., 404 for task not found, 409 for status conflict, 422 for domain invalidity).
+4. **API-First & OpenAPI Generator (Contract-Driven REST)**:
+   - **Contract Specification**: All exposed REST endpoints must be defined first in a standalone OpenAPI 3.0 specification (`src/main/resources/openapi/<module>-api.yaml`).
+   - **Build-Time Generation**: Inbound JAX-RS interfaces and DTOs are generated at build time using `openapi-generator-maven-plugin` (`jaxrs-spec` generator with `quarkus` library).
+   - **Clean Inbound Adapters**: Resource classes implement the generated API interfaces. Direct JAX-RS annotations (`@Path`, `@GET`, `@POST`, `@Consumes`, `@Produces`, etc.) **must not** appear on implementation classes or methods; all routing and HTTP declarations reside strictly on the generated interface.
+   - **REST Client Generation (`@RestClient`)**: Outbound HTTP communication between agents must use generated REST client interfaces injected with `@RestClient` into outbound adapters (e.g. `A2aRemediationClientAdapter`), replacing raw `HttpClient` and manual JSON serialization. Reference: [api-first-workshop](https://github.com/alexandre-touret/api-first-workshop).
 
 ### 8.3. LLM Integration: LangChain4j & Google Gemini
 1. **Quarkus Extension & Google Cloud Authentication**:
@@ -663,6 +668,8 @@ When an AI agent receives a development instruction on this repository, it must 
 - ❌ **LLM / LangChain4j Leakage**: Using LangChain4j annotations/types (`@RegisterAiService`, `@SystemMessage`, `@UserMessage`, `@Description`) or Gemini SDK classes in `domain` or `application`. LLM access is an infrastructure detail encapsulated behind outbound ports (`domain.port.outbound`).
 - ❌ **Package Root Inconsistency**: Declaring classes outside the root package `info.touret.observabilityagent.<agent>`.
 - ❌ **Smart Controllers**: Placing calculation, complex validation, or business decision logic inside REST controllers. All workflows must pass through a Use Case.
+- ❌ **Manual REST Annotations on Adapters**: Adding direct `@Path`, `@GET`, `@POST`, `@Consumes`, or `@Produces` annotations to resource implementation classes instead of implementing the OpenAPI-generated JAX-RS interface.
+- ❌ **Raw HttpClient / String Concat for Inter-Agent REST**: Using `java.net.http.HttpClient` with manual JSON string concatenation instead of a type-safe `@RestClient` interface generated from the target OpenAPI contract.
 - ❌ **Anemic Domain**: Creating entities that are mere bags of mutable getters/setters without invariants or behavior.
 - ❌ **Bypassing ArchUnit**: Disabling (`@Disabled`), deleting, or relaxing an ArchUnit rule without explicit user instruction.
 - ❌ **Field Injection**: Using `@Inject` on private fields. Constructor injection is mandatory.
@@ -683,6 +690,8 @@ Any task performed by an AI agent is considered complete only if:
 - [ ] **Effective Java** rules are respected (immutability by default, sealed types, no primitive obsession, zero `null` returned/passed, proper `Optional` usage, compact constructors with `requireNonNull`, static factory methods).
 - [ ] Public API elements and domain ports include **Effective Java (Item 56) compliant Javadoc** describing contract, preconditions, `@throws`, and thread safety.
 - [ ] LLM integrations (LangChain4j & Google Gemini) are isolated in `infrastructure.adapter.outbound.llm` behind outbound ports.
+- [ ] Exposed REST endpoints are declared in OpenAPI specifications, with resources implementing generated JAX-RS interfaces without manual REST annotations.
+- [ ] Outbound REST communications between agents utilize `@RestClient` interfaces.
 - [ ] **MapStruct** mappers are generated and tested.
 - [ ] DTOs and A2A state models are documented and strongly typed with `record` / `sealed types`.
 - [ ] No prohibited external dependencies exist in `domain`.

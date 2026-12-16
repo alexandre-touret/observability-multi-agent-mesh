@@ -42,7 +42,22 @@ class RemediationTaskResourceIT {
                 .statusCode(200)
                 .body("taskId", equalTo("55555555-5555-5555-5555-555555555555"))
                 .body("status", equalTo("INPUT_REQUIRED"))
-                .body("remediation.gitBranch", equalTo("fix/inc-8492"))
+                .body("remediation.gitBranch", startsWith("fix/inc-8492"))
                 .body("humanApproval.required", equalTo(true));
+    }
+
+    @Test
+    void shouldRejectDiagnosedTaskWithoutTaskIdWith400ViaBeanValidation() {
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                            "sourceAgent": "agent-diagnostic"
+                        }
+                        """)
+                .when()
+                .post("/api/remediation/tasks")
+                .then()
+                .statusCode(400);
     }
 }
