@@ -8,5 +8,4 @@ target/
 .vscode/
 *.log
 .opencode/
-.specify/
-specs/
+openspec/

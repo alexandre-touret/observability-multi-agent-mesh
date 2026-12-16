@@ -39,4 +39,19 @@ class SentinelLogIngestionIT {
                 .then()
                 .statusCode(200);
     }
+
+    @Test
+    void shouldRejectInvalidLogRequestWith400ViaBeanValidation() {
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                            "service": "mock-target-app"
+                        }
+                        """)
+                .when()
+                .post("/api/sentinel/logs")
+                .then()
+                .statusCode(400);
+    }
 }

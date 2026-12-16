@@ -30,6 +30,9 @@
         <a2a-sdk.version>1.5.1.Final</a2a-sdk.version>
         <protobuf.version>4.36.2</protobuf.version>
         <proto-google-common-protos.version>2.71.0</proto-google-common-protos.version>
+        <openapi-generator-maven-plugin.version>7.15.0</openapi-generator-maven-plugin.version>
+        <build-helper-maven-plugin.version>3.6.0</build-helper-maven-plugin.version>
+        <quarkus-openapi-generator.version>2.12.0</quarkus-openapi-generator.version>
     </properties>
 
     <dependencyManagement>
@@ -142,6 +145,16 @@
                             <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                         </systemPropertyVariables>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.openapitools</groupId>
+                    <artifactId>openapi-generator-maven-plugin</artifactId>
+                    <version>${openapi-generator-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>${build-helper-maven-plugin.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>
