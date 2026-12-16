@@ -1,0 +1,578 @@
+openapi: 3.0.3
+info:
+  title: Remediation Agent API
+  description: Inbound REST API for Remediation tasks, candidate patches, test sandboxes, and Human-in-the-Loop approval gate.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8083
+    description: Local Remediation Agent Server
+
+tags:
+  - name: RemediationTask
+    description: Operations managing remediation tasks and patch validation in sandbox
+  - name: HeadlessApproval
+    description: Headless review and approval endpoints for human operators
+
+paths:
+  /api/remediation/tasks:
+    get:
+      tags:
+        - RemediationTask
+      summary: List all remediation tasks
+      description: Returns all tasks currently tracked by the Remediation agent, optionally filtered by status.
+      operationId: listTasks
+      parameters:
+        - name: status
+          in: query
+          description: Optional filter by A2A task status
+          required: false
+          schema:
+            type: string
+            enum: [SUBMITTED, WORKING, INPUT_REQUIRED, COMPLETED, REJECTED, FAILED]
+            example: INPUT_REQUIRED
+      responses:
+        '200':
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RemediationIncidentTask'
+              example:
+                - taskId: "55555555-5555-5555-5555-555555555555"
+                  sourceAgent: agent-diagnostic
+                  targetAgent: agent-remediation
+                  status: INPUT_REQUIRED
+                  createdAt: "2026-11-26T10:00:00Z"
+                  updatedAt: "2026-11-26T10:00:15Z"
+                  incidentId: "INC-8492"
+                  service: "mock-target-app"
+                  diagnosis:
+                    rootCauseSummary: "Null pointer access on null account in PaymentProcessor"
+                    affectedFile: "src/main/java/info/touret/mock/PaymentProcessor.java"
+                    affectedLine: 42
+                    failureMechanism: "Account instance is null when processing transaction"
+                    confidenceScore: 0.95
+                  candidateRemediation:
+                    taskId: "55555555-5555-5555-5555-555555555555"
+                    gitBranch: "fix/inc-8492-55555555"
+                    diff: "--- a/PaymentProcessor.java\n+++ b/PaymentProcessor.java\n@@ -42,1 +42,3 @@\n+if (account == null) return false;\n"
+                    rationale: "Added null check prior to account balance inspection"
+                    testResults:
+                      passed: true
+                      testsRun: 15
+                      failures: 0
+                      errors: 0
+                      executionTimeMs: 1250
+                  humanApprovalRequest:
+                    required: true
+                    decision: PENDING
+
+    post:
+      tags:
+        - RemediationTask
+      summary: Receive a diagnosed task for patch generation and validation
+      description: Receives a diagnosed task from agent-diagnostic, checks out target repository, generates patch, executes sandbox tests, and halts at INPUT_REQUIRED.
+      operationId: receiveDiagnosedTask
+      requestBody:
+        description: Request payload holding the diagnosed task and root cause report
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveDiagnosedTaskRequest'
+            example:
+              taskId: "55555555-5555-5555-5555-555555555555"
+              sourceAgent: agent-diagnostic
+              targetAgent: agent-remediation
+              status: WORKING
+              incidentId: "INC-8492"
+              service: "mock-target-app"
+              diagnosis:
+                rootCauseSummary: "Null pointer access on null account in PaymentProcessor"
+                affectedFile: "src/main/java/info/touret/mock/PaymentProcessor.java"
+                affectedLine: 42
+                failureMechanism: "Account instance is null when processing transaction"
+                confidenceScore: 0.95
+      responses:
+        '200':
+          description: Task received and processed into sandbox
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationIncidentTask'
+              example:
+                taskId: "55555555-5555-5555-5555-555555555555"
+                sourceAgent: agent-diagnostic
+                targetAgent: agent-remediation
+                status: INPUT_REQUIRED
+                createdAt: "2026-11-26T10:00:00Z"
+                updatedAt: "2026-11-26T10:00:15Z"
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                candidateRemediation:
+                  taskId: "55555555-5555-5555-5555-555555555555"
+                  gitBranch: "fix/inc-8492-55555555"
+                  diff: "--- a/PaymentProcessor.java\n+++ b/PaymentProcessor.java\n@@ -42,1 +42,3 @@\n+if (account == null) return false;\n"
+                  testResults:
+                    passed: true
+                    testsRun: 15
+                    failures: 0
+                    errors: 0
+                    executionTimeMs: 1250
+                humanApprovalRequest:
+                  required: true
+                  decision: PENDING
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "taskId must not be blank"
+
+  /api/remediation/tasks/{taskId}:
+    get:
+      tags:
+        - RemediationTask
+      summary: Headless inspection of a specific incident task
+      description: Returns full details, candidate patch, sandbox test results, and approval status for a given task ID.
+      operationId: getTask
+      parameters:
+        - name: taskId
+          in: path
+          description: Unique task identifier to inspect
+          required: true
+          schema:
+            type: string
+            example: "55555555-5555-5555-5555-555555555555"
+      responses:
+        '200':
+          description: Full task details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationIncidentTask'
+              example:
+                taskId: "55555555-5555-5555-5555-555555555555"
+                sourceAgent: agent-diagnostic
+                targetAgent: agent-remediation
+                status: INPUT_REQUIRED
+                createdAt: "2026-11-26T10:00:00Z"
+                updatedAt: "2026-11-26T10:00:15Z"
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                candidateRemediation:
+                  taskId: "55555555-5555-5555-5555-555555555555"
+                  gitBranch: "fix/inc-8492-55555555"
+                  diff: "--- a/PaymentProcessor.java\n+++ b/PaymentProcessor.java\n@@ -42,1 +42,3 @@\n+if (account == null) return false;\n"
+                  testResults:
+                    passed: true
+                    testsRun: 15
+                    failures: 0
+                    errors: 0
+                    executionTimeMs: 1250
+                humanApprovalRequest:
+                  required: true
+                  decision: PENDING
+        '404':
+          description: Task not found
+
+  /api/remediation/tasks/{taskId}/approval:
+    post:
+      tags:
+        - RemediationTask
+      summary: Submit human approval decision (HITL Gate)
+      description: Submits an APPROVE or REJECT decision for a task halted at INPUT_REQUIRED. On approval, merges fix to target repo; on rejection, discards branch.
+      operationId: submitApproval
+      parameters:
+        - name: taskId
+          in: path
+          description: Unique task identifier to approve or reject
+          required: true
+          schema:
+            type: string
+            example: "55555555-5555-5555-5555-555555555555"
+      requestBody:
+        description: Operator approval decision payload
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+            example:
+              decision: APPROVE
+              decidedBy: alexandre
+              reviewerNotes: "Verified patch and test execution in sandbox"
+      responses:
+        '200':
+          description: Approval processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationIncidentTask'
+              example:
+                taskId: "55555555-5555-5555-5555-555555555555"
+                sourceAgent: agent-diagnostic
+                targetAgent: agent-remediation
+                status: COMPLETED
+                createdAt: "2026-11-26T10:00:00Z"
+                updatedAt: "2026-11-26T10:00:25Z"
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                humanApprovalRequest:
+                  required: true
+                  decision: APPROVE
+                  decidedBy: alexandre
+                  reviewerNotes: "Verified patch and test execution in sandbox"
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "decision must be APPROVE or REJECT"
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "Task 55555555-5555-5555-5555-555555555555 not found"
+        '409':
+          description: Invalid task status for approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "Task is not in INPUT_REQUIRED status"
+
+  /api/remediation/remediations:
+    get:
+      tags:
+        - HeadlessApproval
+      summary: List all candidate code remediations
+      description: Returns all candidate code remediations with git branches, unified diffs, and sandbox test execution metrics.
+      operationId: listRemediations
+      responses:
+        '200':
+          description: Array of generated remediations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateRemediationItem'
+              example:
+                - taskId: "55555555-5555-5555-5555-555555555555"
+                  gitBranch: "fix/inc-8492-55555555"
+                  diff: "--- a/PaymentProcessor.java\n+++ b/PaymentProcessor.java\n@@ -42,1 +42,3 @@\n+if (account == null) return false;\n"
+                  rationale: "Added null check prior to account balance inspection"
+                  testResults:
+                    passed: true
+                    testsRun: 15
+                    failures: 0
+                    errors: 0
+                    executionTimeMs: 1250
+
+components:
+  schemas:
+    ApprovalRequest:
+      description: Human-in-the-Loop review decision payload
+      type: object
+      required:
+        - decision
+      properties:
+        decision:
+          description: Operator decision enum (APPROVE or REJECT)
+          type: string
+          enum: [APPROVE, REJECT]
+          example: APPROVE
+        decidedBy:
+          description: Username or email of the approving engineer
+          type: string
+          minLength: 1
+          example: alexandre
+        reviewerNotes:
+          description: Optional review notes or justification
+          type: string
+          example: "Verified patch in sandbox with zero regressions."
+
+    ReceiveDiagnosedTaskRequest:
+      description: Request payload containing diagnosed task details for sandbox remediation
+      type: object
+      required:
+        - taskId
+        - diagnosis
+      properties:
+        taskId:
+          description: Unique task identifier
+          type: string
+          minLength: 1
+          example: "55555555-5555-5555-5555-555555555555"
+        sourceAgent:
+          description: Originating agent identifier
+          type: string
+          example: agent-diagnostic
+        targetAgent:
+          description: Target agent identifier
+          type: string
+          example: agent-remediation
+        status:
+          description: Lifecycle status when submitted
+          type: string
+          example: WORKING
+        incidentId:
+          description: Identifier of the incident being remediated
+          type: string
+          example: "INC-8492"
+        service:
+          description: Target service name
+          type: string
+          example: "mock-target-app"
+        createdAt:
+          description: Task creation timestamp
+          type: string
+          example: "2026-11-26T10:00:00Z"
+        updatedAt:
+          description: Task last updated timestamp
+          type: string
+          example: "2026-11-26T10:00:05Z"
+        diagnosis:
+          $ref: '#/components/schemas/DiagnosticReport'
+        payload:
+          $ref: '#/components/schemas/RemediationTelemetryPayload'
+
+    RemediationIncidentTask:
+      description: Complete task aggregate within Remediation agent
+      type: object
+      required:
+        - taskId
+        - sourceAgent
+        - targetAgent
+        - status
+        - incidentId
+        - service
+      properties:
+        taskId:
+          description: Globally unique task identifier
+          type: string
+          example: "55555555-5555-5555-5555-555555555555"
+        sourceAgent:
+          description: Originating agent identifier
+          type: string
+          example: agent-diagnostic
+        targetAgent:
+          description: Target agent identifier
+          type: string
+          example: agent-remediation
+        status:
+          description: Current lifecycle status of the task
+          type: string
+          example: INPUT_REQUIRED
+        createdAt:
+          description: Task creation timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:00Z"
+        updatedAt:
+          description: Task last updated timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:15Z"
+        incidentId:
+          description: Associated incident identifier
+          type: string
+          example: "INC-8492"
+        service:
+          description: Target service name
+          type: string
+          example: "mock-target-app"
+        symptoms:
+          description: List of detected symptoms
+          type: array
+          items:
+            type: string
+          example:
+            - "NullPointerException in PaymentProcessor.java:42"
+        diagnosis:
+          $ref: '#/components/schemas/DiagnosticReport'
+        candidateRemediation:
+          $ref: '#/components/schemas/CandidateRemediationItem'
+        humanApprovalRequest:
+          $ref: '#/components/schemas/HumanApprovalSummary'
+
+    DiagnosticReport:
+      description: Diagnostic report containing root cause analysis and defect coordinates
+      type: object
+      required:
+        - rootCauseSummary
+        - affectedFile
+        - affectedLine
+        - failureMechanism
+      properties:
+        rootCauseSummary:
+          description: Concise explanation of the root cause
+          type: string
+          minLength: 1
+          example: "Null pointer access on null account in PaymentProcessor"
+        affectedFile:
+          description: Relative repository path of the defect
+          type: string
+          minLength: 1
+          example: "src/main/java/info/touret/mock/PaymentProcessor.java"
+        affectedLine:
+          description: Defective source code line number
+          type: integer
+          minimum: 1
+          example: 42
+        failureMechanism:
+          description: Technical mechanism describing why the fault occurred
+          type: string
+          minLength: 1
+          example: "Account instance is null when processing transaction"
+        confidenceScore:
+          description: Confidence score of the diagnosis (0.0 to 1.0)
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.95
+
+    RemediationTelemetryPayload:
+      description: Telemetry data snapshot forwarded from diagnostic
+      type: object
+      properties:
+        incidentId:
+          description: Associated incident identifier
+          type: string
+          example: "INC-8492"
+        service:
+          description: Affected service name
+          type: string
+          example: "mock-target-app"
+        symptoms:
+          description: List of extracted symptoms
+          type: array
+          items:
+            type: string
+          example:
+            - "NullPointerException in PaymentProcessor.java:42"
+        logSnippet:
+          description: Log snippet containing stack trace
+          type: string
+          example: "[ERROR] NullPointerException in PaymentProcessor.java:42"
+        errorRate:
+          description: Observed error rate
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.15
+        p99LatencyMs:
+          description: Observed 99th percentile latency in milliseconds
+          type: integer
+          format: int64
+          minimum: 0
+          example: 320
+
+    CandidateRemediationItem:
+      description: Candidate patch and test validation results
+      type: object
+      required:
+        - taskId
+        - gitBranch
+        - diff
+      properties:
+        taskId:
+          description: Unique task identifier
+          type: string
+          example: "55555555-5555-5555-5555-555555555555"
+        gitBranch:
+          description: Isolated git branch holding the candidate patch
+          type: string
+          example: "fix/inc-8492-55555555"
+        diff:
+          description: Unified diff representation of the patch
+          type: string
+          example: "--- a/PaymentProcessor.java\n+++ b/PaymentProcessor.java\n@@ -42,1 +42,3 @@\n+if (account == null) return false;\n"
+        rationale:
+          description: Explanation of the patch logic
+          type: string
+          example: "Added null check prior to account balance inspection"
+        testResults:
+          $ref: '#/components/schemas/SandboxTestSummary'
+
+    SandboxTestSummary:
+      description: Results from executing test suites in the container sandbox
+      type: object
+      required:
+        - passed
+        - testsRun
+        - failures
+        - errors
+      properties:
+        passed:
+          description: Whether all sandbox tests passed with zero regressions
+          type: boolean
+          example: true
+        testsRun:
+          description: Total number of tests executed
+          type: integer
+          minimum: 0
+          example: 15
+        failures:
+          description: Count of failed assertions
+          type: integer
+          minimum: 0
+          example: 0
+        errors:
+          description: Count of test errors or exceptions
+          type: integer
+          minimum: 0
+          example: 0
+        executionTimeMs:
+          description: Test execution duration in milliseconds
+          type: integer
+          format: int64
+          minimum: 0
+          example: 1250
+
+    HumanApprovalSummary:
+      description: Human-in-the-Loop approval state
+      type: object
+      required:
+        - required
+        - decision
+      properties:
+        required:
+          description: Whether human approval is required prior to deployment
+          type: boolean
+          example: true
+        decision:
+          description: Approval decision state
+          type: string
+          example: PENDING
+        decidedBy:
+          description: Operator who submitted the approval decision
+          type: string
+          example: alexandre
+        reviewerNotes:
+          description: Review notes or comments from the operator
+          type: string
+          example: "Approved after sandbox verification"
+
+    ErrorResponse:
+      description: Standard error response structure
+      type: object
+      properties:
+        error:
+          description: Descriptive error message
+          type: string
+          example: "taskId must not be blank"

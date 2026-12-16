@@ -1,0 +1,346 @@
+openapi: 3.0.3
+info:
+  title: Diagnostic Agent API
+  description: Inbound REST API for Diagnostic root cause analysis and task inspection.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8082
+    description: Local Diagnostic Agent Server
+
+tags:
+  - name: DiagnosticTask
+    description: Operations related to Root Cause Analysis diagnosis and task tracking
+
+paths:
+  /api/diagnostic/tasks:
+    get:
+      tags:
+        - DiagnosticTask
+      summary: List all tasks handled by Diagnostic agent
+      description: Returns all tasks that have been diagnosed or are currently registered with the Diagnostic agent.
+      operationId: listTasks
+      responses:
+        '200':
+          description: Array of diagnostic incident tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiagnosticIncidentTask'
+              example:
+                - taskId: "22222222-2222-2222-2222-222222222222"
+                  sourceAgent: agent-sentinel
+                  targetAgent: agent-diagnostic
+                  status: WORKING
+                  createdAt: "2026-11-26T10:00:00Z"
+                  updatedAt: "2026-11-26T10:00:05Z"
+                  incidentId: "INC-8492"
+                  service: "mock-target-app"
+                  symptoms:
+                    - "NullPointerException in PaymentProcessor.java:42"
+                  diagnosis:
+                    rootCauseSummary: "Null pointer access on null account in PaymentProcessor"
+                    affectedFile: "src/main/java/info/touret/mock/PaymentProcessor.java"
+                    affectedLine: 42
+                    failureMechanism: "Account instance is null when processing transaction"
+                    confidenceScore: 0.95
+                  payload:
+                    incidentId: "INC-8492"
+                    service: "mock-target-app"
+                    symptoms:
+                      - "NullPointerException in PaymentProcessor.java:42"
+                    logSnippet: "[ERROR] NullPointerException in PaymentProcessor.java:42"
+                    errorRate: 0.15
+                    p99LatencyMs: 320
+
+    post:
+      tags:
+        - DiagnosticTask
+      summary: Receive a task for root cause diagnosis
+      description: Receives a submitted task, performs LLM correlation with stack traces and telemetry, and produces a diagnostic report.
+      operationId: diagnoseTask
+      requestBody:
+        description: Diagnosed task request with telemetry payload
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnoseTaskRequest'
+            example:
+              taskId: "22222222-2222-2222-2222-222222222222"
+              sourceAgent: agent-sentinel
+              targetAgent: agent-diagnostic
+              status: SUBMITTED
+              payload:
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                symptoms:
+                  - "NullPointerException in PaymentProcessor.java:42"
+                logSnippet: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+                errorRate: 0.15
+                p99LatencyMs: 320
+      responses:
+        '200':
+          description: Diagnostic completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticIncidentTask'
+              example:
+                taskId: "22222222-2222-2222-2222-222222222222"
+                sourceAgent: agent-sentinel
+                targetAgent: agent-diagnostic
+                status: WORKING
+                createdAt: "2026-11-26T10:00:00Z"
+                updatedAt: "2026-11-26T10:00:05Z"
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                symptoms:
+                  - "NullPointerException in PaymentProcessor.java:42"
+                diagnosis:
+                  rootCauseSummary: "Null pointer access on null account in PaymentProcessor"
+                  affectedFile: "src/main/java/info/touret/mock/PaymentProcessor.java"
+                  affectedLine: 42
+                  failureMechanism: "Account instance is null when processing transaction"
+                  confidenceScore: 0.95
+                payload:
+                  incidentId: "INC-8492"
+                  service: "mock-target-app"
+                  symptoms:
+                    - "NullPointerException in PaymentProcessor.java:42"
+                  logSnippet: "[ERROR] NullPointerException in PaymentProcessor.java:42"
+                  errorRate: 0.15
+                  p99LatencyMs: 320
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "payload must not be null"
+
+  /api/diagnostic/tasks/{taskId}:
+    get:
+      tags:
+        - DiagnosticTask
+      summary: Get details of a specific diagnosed task
+      description: Returns the full details and diagnostic report for a given task ID.
+      operationId: getTask
+      parameters:
+        - name: taskId
+          in: path
+          description: Unique identifier of the task to retrieve
+          required: true
+          schema:
+            type: string
+            example: "22222222-2222-2222-2222-222222222222"
+      responses:
+        '200':
+          description: Diagnostic task details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticIncidentTask'
+              example:
+                taskId: "22222222-2222-2222-2222-222222222222"
+                sourceAgent: agent-sentinel
+                targetAgent: agent-diagnostic
+                status: WORKING
+                createdAt: "2026-11-26T10:00:00Z"
+                updatedAt: "2026-11-26T10:00:05Z"
+                incidentId: "INC-8492"
+                service: "mock-target-app"
+                symptoms:
+                  - "NullPointerException in PaymentProcessor.java:42"
+                diagnosis:
+                  rootCauseSummary: "Null pointer access on null account in PaymentProcessor"
+                  affectedFile: "src/main/java/info/touret/mock/PaymentProcessor.java"
+                  affectedLine: 42
+                  failureMechanism: "Account instance is null when processing transaction"
+                  confidenceScore: 0.95
+                payload:
+                  incidentId: "INC-8492"
+                  service: "mock-target-app"
+                  symptoms:
+                    - "NullPointerException in PaymentProcessor.java:42"
+                  logSnippet: "[ERROR] NullPointerException in PaymentProcessor.java:42"
+                  errorRate: 0.15
+                  p99LatencyMs: 320
+        '404':
+          description: Task not found
+
+components:
+  schemas:
+    DiagnoseTaskRequest:
+      description: Request payload for submitting a task for diagnostic analysis
+      type: object
+      required:
+        - payload
+      properties:
+        taskId:
+          description: Unique task identifier
+          type: string
+          example: "22222222-2222-2222-2222-222222222222"
+        sourceAgent:
+          description: Agent dispatching this task
+          type: string
+          example: agent-sentinel
+        targetAgent:
+          description: Designated recipient agent
+          type: string
+          example: agent-diagnostic
+        status:
+          description: Task status upon submission
+          type: string
+          example: SUBMITTED
+        payload:
+          $ref: '#/components/schemas/DiagnosticTelemetryPayload'
+
+    DiagnosticIncidentTask:
+      description: Completed diagnostic incident task model
+      type: object
+      required:
+        - taskId
+        - sourceAgent
+        - targetAgent
+        - status
+        - incidentId
+        - service
+      properties:
+        taskId:
+          description: Globally unique task identifier
+          type: string
+          example: "22222222-2222-2222-2222-222222222222"
+        sourceAgent:
+          description: Originating agent identifier
+          type: string
+          example: agent-sentinel
+        targetAgent:
+          description: Target agent identifier
+          type: string
+          example: agent-diagnostic
+        status:
+          description: Current lifecycle status of the task
+          type: string
+          example: WORKING
+        createdAt:
+          description: Creation timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:00Z"
+        updatedAt:
+          description: Last modification timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:05Z"
+        incidentId:
+          description: Unique reference ID of the associated incident
+          type: string
+          example: "INC-8492"
+        service:
+          description: Impacted service name
+          type: string
+          example: "mock-target-app"
+        symptoms:
+          description: List of detected symptoms
+          type: array
+          items:
+            type: string
+          example:
+            - "NullPointerException in PaymentProcessor.java:42"
+        diagnosis:
+          $ref: '#/components/schemas/DiagnosticReport'
+        payload:
+          $ref: '#/components/schemas/DiagnosticTelemetryPayload'
+
+    DiagnosticTelemetryPayload:
+      description: Telemetry data snapshot analyzed by diagnostic agent
+      type: object
+      required:
+        - incidentId
+        - service
+      properties:
+        incidentId:
+          description: Associated incident identifier
+          type: string
+          minLength: 1
+          example: "INC-8492"
+        service:
+          description: Affected service name
+          type: string
+          minLength: 1
+          example: "mock-target-app"
+        symptoms:
+          description: Extracted symptom descriptions
+          type: array
+          items:
+            type: string
+          example:
+            - "NullPointerException in PaymentProcessor.java:42"
+        logSnippet:
+          description: Log line containing stack trace or error
+          type: string
+          example: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+        errorRate:
+          description: Observed error rate
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.15
+        p99LatencyMs:
+          description: Observed 99th percentile latency in milliseconds
+          type: integer
+          format: int64
+          minimum: 0
+          example: 320
+
+    DiagnosticReport:
+      description: Root cause analysis generated by the diagnostic LLM
+      type: object
+      required:
+        - rootCauseSummary
+        - affectedFile
+        - affectedLine
+        - failureMechanism
+        - confidenceScore
+      properties:
+        rootCauseSummary:
+          description: Concise explanation of the root cause
+          type: string
+          minLength: 1
+          example: "Null pointer access on null account in PaymentProcessor"
+        affectedFile:
+          description: Relative repository path of the defect
+          type: string
+          minLength: 1
+          example: "src/main/java/info/touret/mock/PaymentProcessor.java"
+        affectedLine:
+          description: Defective source code line number
+          type: integer
+          minimum: 1
+          example: 42
+        failureMechanism:
+          description: Technical mechanism describing why the fault occurred
+          type: string
+          minLength: 1
+          example: "Account instance is null when processing transaction"
+        confidenceScore:
+          description: Confidence score of the diagnosis (0.0 to 1.0)
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.95
+
+    ErrorResponse:
+      description: Standard error response structure
+      type: object
+      properties:
+        error:
+          description: Descriptive error message
+          type: string
+          example: "payload must not be null"

@@ -1,0 +1,303 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Agent API
+  description: Inbound REST API for Sentinel surveillance, log ingestion, and task tracking.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8081
+    description: Local Sentinel Agent Server
+
+tags:
+  - name: Sentinel
+    description: Operations related to Sentinel telemetry tracking, status, and locks
+
+paths:
+  /api/sentinel/logs:
+    post:
+      tags:
+        - Sentinel
+      summary: Ingest a simulated log entry
+      description: Ingests a raw log entry, inspects for anomaly patterns, and transitions incident lock if necessary.
+      operationId: ingestLog
+      requestBody:
+        description: Log ingestion request payload containing service name and raw log message
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestLogRequest'
+            example:
+              service: mock-target-app
+              logMessage: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+      responses:
+        '202':
+          description: Log ingestion processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestLogResponse'
+              example:
+                actionTaken: TASK_SUBMITTED
+                taskId: "11111111-1111-1111-1111-111111111111"
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "logMessage must not be blank"
+
+  /api/sentinel/status:
+    get:
+      tags:
+        - Sentinel
+      summary: Query current Sentinel status and active lock
+      description: Retrieves the current active incident lock state and associated active task identifier.
+      operationId: getStatus
+      responses:
+        '200':
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentinelStatusResponse'
+              example:
+                activeIncident: true
+                activeTaskId: "11111111-1111-1111-1111-111111111111"
+
+  /api/sentinel/tasks:
+    get:
+      tags:
+        - Sentinel
+      summary: List all incident tasks tracked by Sentinel
+      description: Returns a list of all historical and active incident tasks tracked by the Sentinel agent.
+      operationId: listTasks
+      responses:
+        '200':
+          description: List of tracked incident tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SentinelIncidentTask'
+              example:
+                - taskId: "11111111-1111-1111-1111-111111111111"
+                  sourceAgent: agent-sentinel
+                  targetAgent: agent-diagnostic
+                  status: SUBMITTED
+                  createdAt: "2026-11-26T10:00:00Z"
+                  updatedAt: "2026-11-26T10:00:00Z"
+                  payload:
+                    incidentId: "INC-8492"
+                    service: "mock-target-app"
+                    symptoms:
+                      - "NullPointerException in PaymentProcessor.java:42"
+                    logSnippet: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+                    metricsSnapshot:
+                      errorRate: 0.12
+                      p99LatencyMs: 450
+
+  /api/sentinel/lock/release:
+    post:
+      tags:
+        - Sentinel
+      summary: Manually release Sentinel incident lock
+      description: Releases the single-active-incident lock manually or confirms lock release for a specific task.
+      operationId: releaseLock
+      requestBody:
+        description: Optional request body specifying the task ID to unlock
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseLockRequest'
+            example:
+              taskId: "11111111-1111-1111-1111-111111111111"
+      responses:
+        '200':
+          description: Lock released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseLockResponse'
+              example:
+                status: LOCK_RELEASED
+
+components:
+  schemas:
+    IngestLogRequest:
+      description: Request payload for ingesting a log line into Sentinel
+      type: object
+      required:
+        - logMessage
+      properties:
+        service:
+          description: Name of the service originating the log
+          type: string
+          minLength: 1
+          example: mock-target-app
+        logMessage:
+          description: Raw log message containing potential error keywords
+          type: string
+          minLength: 1
+          example: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+
+    IngestLogResponse:
+      description: Outcome of log ingestion processing
+      type: object
+      required:
+        - actionTaken
+      properties:
+        actionTaken:
+          description: Action performed based on log content and current lock state
+          type: string
+          enum: [TASK_SUBMITTED, DROPPED_ALREADY_ACTIVE, NORMAL_LOG_IGNORED]
+          example: TASK_SUBMITTED
+        taskId:
+          description: Unique task ID if an incident task was submitted
+          type: string
+          example: "11111111-1111-1111-1111-111111111111"
+
+    SentinelStatusResponse:
+      description: Status of Sentinel incident lock
+      type: object
+      required:
+        - activeIncident
+      properties:
+        activeIncident:
+          description: Whether an incident is currently active
+          type: boolean
+          example: true
+        activeTaskId:
+          description: Task ID of the active incident if currently locked
+          type: string
+          example: "11111111-1111-1111-1111-111111111111"
+
+    ReleaseLockRequest:
+      description: Optional task ID payload for lock release
+      type: object
+      properties:
+        taskId:
+          description: Identifier of the task whose lock should be cleared
+          type: string
+          example: "11111111-1111-1111-1111-111111111111"
+
+    ReleaseLockResponse:
+      description: Confirmation of lock release
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          description: Status message confirming lock release
+          type: string
+          example: LOCK_RELEASED
+
+    ErrorResponse:
+      description: Standard error response structure
+      type: object
+      properties:
+        error:
+          description: Descriptive error message
+          type: string
+          example: "logMessage must not be blank"
+
+    SentinelIncidentTask:
+      description: Incident task model tracked within Sentinel
+      type: object
+      required:
+        - taskId
+        - sourceAgent
+        - targetAgent
+        - status
+        - createdAt
+        - updatedAt
+        - payload
+      properties:
+        taskId:
+          description: Globally unique task identifier
+          type: string
+          example: "11111111-1111-1111-1111-111111111111"
+        sourceAgent:
+          description: Originating agent identifier
+          type: string
+          enum: [agent-sentinel, agent-diagnostic, agent-remediation]
+          example: agent-sentinel
+        targetAgent:
+          description: Target agent identifier
+          type: string
+          enum: [agent-sentinel, agent-diagnostic, agent-remediation]
+          example: agent-diagnostic
+        status:
+          description: A2A lifecycle status
+          type: string
+          enum: [SUBMITTED, WORKING, INPUT_REQUIRED, COMPLETED, FAILED, REJECTED]
+          example: SUBMITTED
+        createdAt:
+          description: Task creation timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:00Z"
+        updatedAt:
+          description: Task last updated timestamp
+          type: string
+          format: date-time
+          example: "2026-11-26T10:00:00Z"
+        payload:
+          $ref: '#/components/schemas/SentinelTelemetryPayload'
+
+    SentinelTelemetryPayload:
+      description: Telemetry data snapshot captured at time of anomaly detection
+      type: object
+      required:
+        - incidentId
+        - service
+        - symptoms
+        - logSnippet
+        - metricsSnapshot
+      properties:
+        incidentId:
+          description: Incident reference ID
+          type: string
+          example: "INC-8492"
+        service:
+          description: Impacted service name
+          type: string
+          example: "mock-target-app"
+        symptoms:
+          description: Extracted symptom descriptions
+          type: array
+          items:
+            type: string
+          example:
+            - "NullPointerException in PaymentProcessor.java:42"
+        logSnippet:
+          description: Excerpt of the triggering log line
+          type: string
+          example: "2026-11-26 10:00:00 [ERROR] NullPointerException in PaymentProcessor.java:42"
+        metricsSnapshot:
+          $ref: '#/components/schemas/SentinelMetricsSnapshot'
+
+    SentinelMetricsSnapshot:
+      description: Metric counters captured from Prometheus during incident
+      type: object
+      required:
+        - errorRate
+        - p99LatencyMs
+      properties:
+        errorRate:
+          description: Error rate percentage (0.0 to 1.0)
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.15
+        p99LatencyMs:
+          description: 99th percentile latency in milliseconds
+          type: integer
+          format: int64
+          minimum: 0
+          example: 320
